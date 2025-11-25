@@ -1,0 +1,63 @@
+{% include 'components/header.html' %}
+
+<div class="container mt-5">
+    <h2>Public Files</h2>
+    <div class="row mt-4">
+        {% if files %}
+            {% for file in files %}
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ file.filename }}</h5>
+                        <p class="card-text">
+                            {% if file.description %}
+                                {{ file.description }}
+                            {% else %}
+                                No description
+                            {% endif %}
+                        </p>
+                        <p class="text-muted small">Uploaded: {{ file.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                        <a href="/file/{{ file.id }}" class="btn btn-primary btn-sm">View Details</a>
+                        <a href="/api/files/{{ file.id }}" class="btn btn-success btn-sm" download>Download</a>
+                        <button onclick="deleteFile({{ file.id }})" class="btn btn-danger btn-sm">Delete</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="col-12">
+                <div class="alert alert-info">No files uploaded yet. <a href="/upload">Upload one now!</a></div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+async function deleteFile(fileId) {
+    if (!confirm('Are you sure you want to delete this file?')) {
+        return;
+    }
+    
+    const token = localStorage.getItem('token');
+    
+    try {
+        const response = await fetch(`/api/files/${fileId}`, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        
+        if (response.ok) {
+            alert('File deleted successfully');
+            location.reload();
+        } else {
+            alert('Failed to delete file');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+}
+</script>
+
+{% include 'components/footer.html' %}

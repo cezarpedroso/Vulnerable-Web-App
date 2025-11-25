@@ -1,0 +1,95 @@
+{% include 'components/header.html' %}
+
+<div class="container mt-5">
+    <div class="card">
+        <div class="card-header">
+            <h3>{{ file.filename }}</h3>
+        </div>
+        <div class="card-body">
+            <p><strong>Description:</strong> {{ file.description or 'No description' }}</p>
+            <p><strong>Uploaded:</strong> {{ file.uploaded_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+            <p><strong>Owner ID:</strong> {{ file.owner_id }}</p>
+            <p><strong>Public:</strong> {{ 'Yes' if file.is_public else 'No' }}</p>
+            <a href="/api/files/{{ file.id }}" class="btn btn-success" download>Download File</a>
+        </div>
+    </div>
+    
+    <div class="card mt-4">
+        <div class="card-header">
+            <h4>Comments</h4>
+        </div>
+        <div class="card-body">
+            <div id="comments"></div>
+            
+            <form id="commentForm" class="mt-3">
+                <div class="mb-3">
+                    <label for="comment" class="form-label">Add a comment:</label>
+                    <textarea class="form-control" id="comment" name="comment" rows="3" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Post Comment</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const fileId = {{ file.id }};
+
+async function loadComments() {
+    try {
+        const response = await fetch(`/api/comments/${fileId}`);
+        const comments = await response.json();
+        
+        const commentsDiv = document.getElementById('comments');
+        if (comments.length === 0) {
+            commentsDiv.innerHTML = '<p class="text-muted">No comments yet</p>';
+        } else {
+            commentsDiv.innerHTML = comments.map(comment => `
+                <div class="border-bottom pb-2 mb-2">
+                    <div>${comment.content}</div>
+                    <small class="text-muted">By ${comment.author} on ${comment.created_at}</small>
+                </div>
+            `).join('');
+        }
+    } catch (error) {
+        console.error('Error loading comments:', error);
+    }
+}
+
+document.getElementById('commentForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const token = localStorage.getItem('token');
+    if (!token) {
+        alert('Please login first');
+        window.location.href = '/login';
+        return;
+    }
+    
+    const content = document.getElementById('comment').value;
+    
+    try {
+        const response = await fetch(`/api/comments/${fileId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ content })
+        });
+        
+        if (response.ok) {
+            document.getElementById('comment').value = '';
+            loadComments();
+        } else {
+            alert('Failed to post comment');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+});
+
+loadComments();
+</script>
+
+{% include 'components/footer.html' %}

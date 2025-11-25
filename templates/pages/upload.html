@@ -1,0 +1,83 @@
+{% include 'components/header.html' %}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Upload File</h3>
+                </div>
+                <div class="card-body">
+                    <div id="uploadMessage" class="alert d-none"></div>
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="mb-3">
+                            <label for="file" class="form-label">Select File</label>
+                            <input type="file" class="form-control" id="file" name="file" required>
+                            <div class="form-text">No file type restrictions - upload anything!</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description (Optional)</label>
+                            <textarea class="form-control" id="description" name="description" rows="3"></textarea>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="is_public" name="is_public" checked>
+                            <label class="form-check-label" for="is_public">Make this file public</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Upload File</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const token = localStorage.getItem('token');
+    if (!token) {
+        alert('Please login first');
+        window.location.href = '/login';
+        return;
+    }
+    
+    const formData = new FormData();
+    const fileInput = document.getElementById('file');
+    const description = document.getElementById('description').value;
+    const isPublic = document.getElementById('is_public').checked;
+    
+    formData.append('file', fileInput.files[0]);
+    
+    try {
+        const response = await fetch(`/api/files/upload?is_public=${isPublic}&description=${description}`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`
+            },
+            body: formData
+        });
+        
+        const data = await response.json();
+        const messageDiv = document.getElementById('uploadMessage');
+        
+        if (response.ok) {
+            messageDiv.className = 'alert alert-success';
+            messageDiv.textContent = 'File uploaded successfully!';
+            messageDiv.classList.remove('d-none');
+            document.getElementById('uploadForm').reset();
+            setTimeout(() => {
+                window.location.href = '/files';
+            }, 1500);
+        } else {
+            messageDiv.className = 'alert alert-danger';
+            messageDiv.textContent = data.detail || 'Upload failed';
+            messageDiv.classList.remove('d-none');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+    }
+});
+</script>
+
+{% include 'components/footer.html' %}

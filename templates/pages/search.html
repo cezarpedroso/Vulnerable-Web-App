@@ -1,0 +1,67 @@
+{% include 'components/header.html' %}
+
+<div class="container mt-5">
+    <div class="card">
+        <div class="card-header">
+            <h3>Search Files</h3>
+        </div>
+        <div class="card-body">
+            <form id="searchForm">
+                <div class="input-group mb-3">
+                    <input type="text" class="form-control" id="searchQuery" placeholder="Search by filename or description" required>
+                    <button class="btn btn-primary" type="submit">Search</button>
+                </div>
+            </form>
+            
+            <div id="searchResults"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('searchForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const query = document.getElementById('searchQuery').value;
+    
+    try {
+        const response = await fetch(`/api/search/?query=${encodeURIComponent(query)}`);
+        const files = await response.json();
+        
+        displayResults(files);
+    } catch (error) {
+        console.error('Error:', error);
+    }
+});
+
+function displayResults(files) {
+    const resultsDiv = document.getElementById('searchResults');
+    
+    if (files.length === 0) {
+        resultsDiv.innerHTML = '<div class="alert alert-info">No files found</div>';
+        return;
+    }
+    
+    let html = '<div class="row">';
+    
+    files.forEach(file => {
+        html += `
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">${file.filename}</h5>
+                        <p class="card-text">${file.description || 'No description'}</p>
+                        <a href="/file/${file.id}" class="btn btn-primary btn-sm">View Details</a>
+                        <a href="/api/files/${file.id}" class="btn btn-success btn-sm" download>Download</a>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += '</div>';
+    resultsDiv.innerHTML = html;
+}
+</script>
+
+{% include 'components/footer.html' %}

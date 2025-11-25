@@ -1,0 +1,47 @@
+{% include 'components/header.html' %}
+
+<div class="container mt-5">
+    <div class="jumbotron bg-light p-5 rounded">
+        <h1 class="display-4">Welcome to Vulnerable File Sharing Platform</h1>
+        <p class="lead">A deliberately insecure web application for penetration testing practice</p>
+        <hr class="my-4">
+        <p>This application contains multiple OWASP Top 10 vulnerabilities for educational purposes.</p>
+        <div class="alert alert-danger" role="alert">
+            <strong>⚠️ Warning:</strong> This application is intentionally vulnerable. Do NOT use in production!
+        </div>
+        <a class="btn btn-primary btn-lg" href="/register" role="button">Get Started</a>
+        <a class="btn btn-secondary btn-lg" href="/files" role="button">Browse Files</a>
+    </div>
+    
+    <div class="row mt-5">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">📤 Upload Files</h5>
+                    <p class="card-text">Share files publicly or privately with other users.</p>
+                    <a href="/upload" class="btn btn-outline-primary">Upload Now</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">🔍 Search Files</h5>
+                    <p class="card-text">Find files by name or description.</p>
+                    <a href="/search" class="btn btn-outline-primary">Search</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">👥 User Management</h5>
+                    <p class="card-text">Admin panel for managing users.</p>
+                    <a href="/admin" class="btn btn-outline-primary">Admin Panel</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include 'components/footer.html' %}
