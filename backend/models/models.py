@@ -41,3 +41,15 @@ class Comment(Base):
     
     file = relationship("File", back_populates="comments")
     author = relationship("User", back_populates="comments")
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    action = Column(String, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    details = Column(Text, nullable=True)
+    severity = Column(String, default="INFO")
+    timestamp = Column(DateTime, default=datetime.utcnow, index=True)
+    
+    user = relationship("User", foreign_keys=[user_id])
