@@ -16,39 +16,23 @@ This document provides complete instructions for deploying the **Vulnerable File
 ## Lab Architecture Overview
 
 ### High-Level Diagram
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    PROXMOX HYPERVISOR                           │
-└─────────────────────────────────────────────────────────────────┘
-                              │
-        ┌─────────────────────┴─────────────────────┐
-        │                                           │
-┌───────▼──────────┐                      ┌────────▼──────────┐
-│  Kali Linux VM   │                      │ Ubuntu Server VM  │
-│  (Attack Mach.)  │◄────── LAN ────────►│  (Docker Host)    │
-│                  │    192.168.1.0/24   │                   │
-└──────────────────┘                      └────────┬──────────┘
-                                                   │
-                                        ┌──────────▼──────────┐
-                                        │  Docker Network     │
-                                        │  172.17.0.0/16     │
-                                        │                    │
-                                        │ ┌────────────────┐ │
-                                        │ │   Frontend     │ │
-                                        │ │ Jinja2/Boostrap│ │
-                                        │ └────────────────┘ │
-                                        │                    │
-                                        │ ┌────────────────┐ │
-                                        │ │  Backend API   │ │
-                                        │ │ FastAPI/PyJWT  │ │
-                                        │ └────────────────┘ │
-                                        │                    │
-                                        │ ┌────────────────┐ │
-                                        │ │   PostgreSQL   │ │
-                                        │ │    Database    │ │
-                                        │ └────────────────┘ │
-                                        └────────────────────┘
-```
+
+![Proxmox Lab Architecture](attached_assets/PROXMOX_1764141545029.png)
+
+**Diagram Components:**
+- **Proxmox Hypervisor**: Main virtualization platform
+- **Kali Linux VM** (192.168.1.10): Attack machine with penetration testing tools
+- **Ubuntu Server VM** (192.168.1.20): Docker host running the vulnerable application
+- **Isolated LAN Network** (vmbr1): 192.168.1.0/24 - Complete network isolation
+- **Docker Network**: 172.17.0.0/16 - Internal container communication
+- **Docker Containers**:
+  - Frontend Service (Jinja2/Bootstrap)
+  - Backend API Service (FastAPI)
+  - Database Service (PostgreSQL)
+  
+**Communication Flow:**
+- Kali Attack Machine ↔ Ubuntu Docker Host (via isolated LAN)
+- Ubuntu ↔ Docker Containers (via Docker network bridge)
 
 ### Network Isolation
 
