@@ -20,8 +20,9 @@ Preferred communication style: Simple, everyday language.
 ### Database Layer
 - **Technology**: PostgreSQL with SQLAlchemy ORM
 - **Rationale**: PostgreSQL provides robust relational database capabilities; SQLAlchemy offers ORM abstraction for database operations
-- **Models**: Three core entities - Users, Files, and Comments with foreign key relationships
+- **Models**: Four core entities - Users, Files, Comments, and AuditLogs with foreign key relationships
 - **Connection**: Direct raw SQL execution capability is exposed in search functionality (intentionally vulnerable)
+- **Audit Trail**: AuditLog table tracks all security-relevant actions (logins, file access, admin actions, SQL injection attempts)
 
 ### Authentication System
 - **Mechanism**: JWT (JSON Web Tokens) with MD5 password hashing
@@ -75,6 +76,25 @@ Preferred communication style: Simple, everyday language.
 - User enumeration via error messages
 - No HTTPS enforcement
 - Database credentials in environment variables
+
+## Code Organization
+
+### Backend Structure
+- **`backend/api/`** - API routers (auth, files, comments, admin, search)
+- **`backend/utils/auth_utils.py`** - Centralized authentication helper (get_current_user)
+- **`backend/utils/logging.py`** - Security event logging functions and audit trail
+- **`backend/models/`** - SQLAlchemy ORM models (User, File, Comment, AuditLog)
+- **`backend/database/`** - Database connection and configuration
+
+### Recent Improvements (v1.1)
+1. **Code Cleanup**: Extracted duplicate `get_current_user()` to `backend/utils/auth_utils.py`
+2. **Logging System**: Added centralized logging with helper functions:
+   - `log_login_attempt()` - Track authentication attempts
+   - `log_file_access()` - Monitor file operations
+   - `log_privilege_escalation()` - Alert on privilege changes
+   - `log_sql_injection_attempt()` - Detect SQL injection attacks
+   - `log_admin_access()` - Track admin endpoint usage
+3. **Audit Trail**: New `AuditLog` table with action, user_id, details, severity, and timestamp
 
 ## External Dependencies
 

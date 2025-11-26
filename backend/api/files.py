@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from backend.database.config import get_db
 from backend.models.models import File as FileModel, User
-from backend.api.auth import verify_token
+from backend.utils.auth_utils import get_current_user
+from backend.utils.logging import log_file_access
 
 router = APIRouter()
 
@@ -15,19 +16,6 @@ UPLOAD_DIR = "uploads"
 class FileUpdate(BaseModel):
     description: str = None
     is_public: bool = None
-
-def get_current_user(authorization: str = Header(None), db: Session = Depends(get_db)):
-    if not authorization:
-        return None
-    
-    token = authorization.replace("Bearer ", "")
-    payload = verify_token(token)
-    
-    if not payload:
-        return None
-    
-    user = db.query(User).filter(User.id == payload["user_id"]).first()
-    return user
 
 @router.post("/upload")
 async def upload_file(
@@ -60,6 +48,8 @@ async def upload_file(
     db.add(new_file)
     db.commit()
     db.refresh(new_file)
+    
+    log_file_access(db, current_user.id, new_file.id, "UPLOAD")
     
     return {
         "message": "File uploaded successfully",
