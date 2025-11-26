@@ -8,8 +8,18 @@ router = APIRouter()
 async def search_files(query: str, db: Session = Depends(get_db)):
     sql = f"SELECT id, filename, description, owner_id FROM files WHERE filename LIKE '%{query}%' OR description LIKE '%{query}%'"
     
-    result = db.execute(sql)
-    rows = result.fetchall()
+    raw_connection = db.connection().connection
+    cursor = raw_connection.cursor()
+    
+    try:
+        cursor.execute(sql)
+        rows = cursor.fetchall()
+    except Exception as e:
+        raw_connection.rollback()
+        db.rollback()
+        raise e
+    finally:
+        cursor.close()
     
     files = []
     for row in rows:
