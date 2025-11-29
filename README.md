@@ -1,3 +1,5 @@
+![Vulnerable Web App Logo](attached_assets/logomenu_1764376566200.png)
+
 # Vulnerable File Sharing Platform
 
 ## SECURITY WARNING
