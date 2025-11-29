@@ -72,6 +72,11 @@ Preferred communication style: Simple, everyday language.
 - API token enumeration
 - User information disclosure
 
+**Server-Side Vulnerabilities**:
+- CORS misconfiguration (allows all origins with credentials)
+- SSRF via fetch-from-url endpoint (no URL validation)
+- Rate limiting bypass on forgot-password endpoint
+
 **Injection Flaws**:
 - SQL injection in search endpoint (raw string concatenation)
 - ORDER BY injection in advanced search
