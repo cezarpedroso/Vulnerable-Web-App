@@ -101,23 +101,24 @@ Preferred communication style: Simple, everyday language.
 - **`backend/models/models.py`** - SQLAlchemy ORM models (User, Session, APIToken, File, FileVersion, FileShare, Comment, AuditLog)
 - **`backend/database/config.py`** - Database connection and configuration with SQLite fallback
 
-### Recent Improvements (v1.2)
-1. **Enhanced Data Models**:
+### Key Features
+1. **Data Models**:
    - User roles system (user, moderator, admin)
    - Session management with tokens
    - API token generation for per-application access
    - File versioning and sharing capabilities
-   - Improved audit logging with IP and endpoint tracking
+   - Comprehensive audit logging with IP and endpoint tracking
 
-2. **New Realistic Vulnerabilities**:
+2. **Realistic Vulnerabilities**:
    - Session token management (weak generation)
    - API token enumeration and exposure
    - User enumeration via registration/login endpoints
    - Information disclosure in error messages
    - ORDER BY injection in advanced search
    - Hash-based file enumeration
+   - Hidden admin panel (requires discovery)
 
-3. **Enhanced IDOR Vulnerabilities**:
+3. **IDOR Vulnerabilities**:
    - User file listing endpoint
    - Admin file deletion without proper checks
    - File sharing without validation
@@ -128,6 +129,7 @@ Preferred communication style: Simple, everyday language.
    - File download tracking/analytics
    - Admin user enumeration endpoints
    - Weak file permissions system
+   - Client-side authorization bypass
 
 ## External Dependencies
 
