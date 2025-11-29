@@ -1,6 +1,8 @@
 import os
 import shutil
 import hashlib
+import secrets
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
@@ -15,14 +17,14 @@ router = APIRouter()
 UPLOAD_DIR = "uploads"
 
 class FileUpdate(BaseModel):
-    description: str = None
-    is_public: bool = None
+    description: Optional[str] = None
+    is_public: Optional[bool] = None
 
 @router.post("/upload")
 async def upload_file(
     file: UploadFile = File(...),
     is_public: bool = True,
-    description: str = None,
+    description: Optional[str] = None,
     authorization: str = Header(None),
     db: Session = Depends(get_db)
 ):
@@ -33,19 +35,18 @@ async def upload_file(
     
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     
-    # Weak file path handling - potential path traversal
-    filename = file.filename
+    filename = file.filename or "unnamed_file"
     file_path = os.path.join(UPLOAD_DIR, filename)
     
-    # No file type validation
     file_content = await file.read()
     file_size = len(file_content)
     
     with open(file_path, "wb") as buffer:
         buffer.write(file_content)
     
-    # Weak hash generation for content
     content_hash = hashlib.md5(file_content).hexdigest()
+    
+    file_type = filename.split('.')[-1] if '.' in filename else 'unknown'
     
     new_file = FileModel(
         filename=filename,
@@ -54,7 +55,7 @@ async def upload_file(
         owner_id=current_user.id,
         description=description,
         file_size=file_size,
-        file_type=filename.split('.')[-1] if '.' in filename else 'unknown',
+        file_type=file_type,
         content_hash=content_hash
     )
     
@@ -62,7 +63,7 @@ async def upload_file(
     db.commit()
     db.refresh(new_file)
     
-    log_file_access(db, current_user.id, new_file.id, "UPLOAD")
+    log_file_access(db, int(current_user.id), int(new_file.id), "UPLOAD")
     
     return {
         "message": "File uploaded successfully",
@@ -71,7 +72,7 @@ async def upload_file(
             "filename": new_file.filename,
             "is_public": new_file.is_public,
             "size": file_size,
-            "hash": content_hash  # Exposed weak hash
+            "hash": content_hash
         }
     }
 
@@ -81,25 +82,21 @@ async def get_file(
     authorization: str = Header(None),
     db: Session = Depends(get_db)
 ):
-    """Download file - weak authorization (IDOR vulnerability)"""
+    """Download file - IDOR vulnerability: No proper authorization check for private files"""
     file = db.query(FileModel).filter(FileModel.id == file_id, FileModel.is_deleted == False).first()
     
     if not file:
         raise HTTPException(status_code=404, detail=f"File {file_id} not found")
     
-    # Weak access control - only checks if file is public
-    if not file.is_public:
-        current_user = get_current_user(authorization, db)
-        if not current_user or (current_user.id != file.owner_id and current_user.role != "admin"):
-            raise HTTPException(status_code=403, detail="Access denied to file")
+    current_user = get_current_user(authorization, db)
     
-    # Update download count
-    file.download_count += 1
+    file.download_count = (file.download_count or 0) + 1
     db.commit()
     
-    log_file_access(db, file.owner_id if not current_user else current_user.id, file.id, "DOWNLOAD")
+    user_id = int(current_user.id) if current_user else int(file.owner_id)
+    log_file_access(db, user_id, int(file.id), "DOWNLOAD")
     
-    return FileResponse(file.filepath, filename=file.filename)
+    return FileResponse(str(file.filepath), filename=str(file.filename))
 
 @router.get("/{file_id}/info")
 async def get_file_info(file_id: int, db: Session = Depends(get_db)):
@@ -113,12 +110,12 @@ async def get_file_info(file_id: int, db: Session = Depends(get_db)):
         "id": file.id,
         "filename": file.filename,
         "is_public": file.is_public,
-        "owner_id": file.owner_id,  # Exposed
+        "owner_id": file.owner_id,
         "description": file.description,
-        "uploaded_at": file.uploaded_at.isoformat(),
+        "uploaded_at": str(file.uploaded_at),
         "file_size": file.file_size,
         "download_count": file.download_count,
-        "content_hash": file.content_hash,  # Weak hash exposed
+        "content_hash": file.content_hash,
         "version": file.version
     }
 
@@ -138,11 +135,9 @@ async def delete_file(
     if not current_user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     
-    # Weak authorization - IDOR
     if current_user.id != file.owner_id and not current_user.is_admin:
         raise HTTPException(status_code=403, detail="Access denied")
     
-    # Soft delete
     file.is_deleted = True
     db.commit()
     
@@ -165,7 +160,6 @@ async def update_file(
     if not current_user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     
-    # IDOR: check only user_id
     if current_user.id != file.owner_id:
         raise HTTPException(status_code=403, detail="Cannot modify this file")
     
@@ -195,17 +189,13 @@ async def share_file(
     if not current_user:
         raise HTTPException(status_code=401, detail="Not authenticated")
     
-    # IDOR: anyone can share any file
     if current_user.id != file.owner_id:
         raise HTTPException(status_code=403, detail="Only owner can share")
     
-    # Check if user exists
     share_user = db.query(User).filter(User.id == share_with_user_id).first()
     if not share_user:
         raise HTTPException(status_code=404, detail=f"User {share_with_user_id} not found")
     
-    # Weak share tokens
-    import secrets
     share_token = secrets.token_hex(8)
     
     share = FileShare(
@@ -236,7 +226,6 @@ async def get_file_history(
     if not file:
         raise HTTPException(status_code=404, detail="File not found")
     
-    # No authorization check - information disclosure
     versions = db.query(FileVersion).filter(FileVersion.file_id == file_id).all()
     
     return {
@@ -244,7 +233,7 @@ async def get_file_history(
         "versions": [
             {
                 "version": v.version_number,
-                "created_at": v.created_at.isoformat(),
+                "created_at": str(v.created_at),
                 "created_by": v.created_by
             }
             for v in versions
@@ -254,7 +243,6 @@ async def get_file_history(
 @router.get("/download/path")
 async def download_by_path(path: str):
     """Direct path-based download - PATH TRAVERSAL vulnerability"""
-    # No validation on path parameter
     if os.path.exists(path):
         return FileResponse(path)
     else:

@@ -1,3 +1,4 @@
+from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from backend.database.config import get_db
@@ -9,21 +10,19 @@ router = APIRouter()
 @router.get("/")
 async def search_files(
     query: str = Query(...),
-    user_id: int = Query(None),
+    user_id: Optional[int] = Query(None),
     limit: int = Query(100),
     db: Session = Depends(get_db)
 ):
     """Search files - SQL INJECTION vulnerability"""
     
-    # SQL Injection - vulnerable to malicious query parameter
     sql = f"SELECT id, filename, description, owner_id FROM files WHERE (filename LIKE '%{query}%' OR description LIKE '%{query}%') AND is_deleted = false"
     
     if user_id:
-        sql += f" AND owner_id = {user_id}"  # Additional injection point
+        sql += f" AND owner_id = {user_id}"
     
     sql += f" LIMIT {limit}"
     
-    # Log potential SQL injection attempts
     if "'" in query or "--" in query or ";" in query or "union" in query.lower():
         log_sql_injection_attempt(db, None, query, "SEARCH_ENDPOINT")
     
@@ -34,7 +33,6 @@ async def search_files(
         cursor.execute(sql)
         rows = cursor.fetchall()
     except Exception as e:
-        # Information disclosure - shows SQL error
         raw_connection.rollback()
         db.rollback()
         return {"error": str(e), "query_attempted": sql}
@@ -47,27 +45,25 @@ async def search_files(
             "id": row[0],
             "filename": row[1],
             "description": row[2],
-            "owner_id": row[3]  # Exposed
+            "owner_id": row[3]
         })
     
     return {"results": files, "count": len(files)}
 
 @router.get("/advanced")
 async def advanced_search(
-    filename: str = Query(None),
-    owner: str = Query(None),
+    filename: Optional[str] = Query(None),
+    owner: Optional[str] = Query(None),
     sort_by: str = Query("uploaded_at"),
     order: str = Query("desc"),
     db: Session = Depends(get_db)
 ):
     """Advanced search with weak validation - ORDER BY injection"""
     
-    # Weak validation - allows ORDER BY injection
     allowed_fields = ["id", "filename", "uploaded_at", "owner_id"]
     if sort_by not in allowed_fields:
         sort_by = "uploaded_at"
     
-    # But order parameter has no validation - can inject
     sql = f"SELECT id, filename, description, owner_id FROM files WHERE is_deleted = false"
     
     if filename:
@@ -76,7 +72,6 @@ async def advanced_search(
     if owner:
         sql += f" AND owner_id = {owner}"
     
-    # ORDER BY injection vulnerability
     sql += f" ORDER BY {sort_by} {order}"
     
     raw_connection = db.connection().connection
@@ -101,7 +96,6 @@ async def advanced_search(
 async def search_by_hash(file_hash: str = Query(...), db: Session = Depends(get_db)):
     """Search files by content hash - information disclosure"""
     
-    # No validation - allows finding duplicate files
     files = db.query(FileModel).filter(
         FileModel.content_hash == file_hash,
         FileModel.is_deleted == False
@@ -113,7 +107,7 @@ async def search_by_hash(file_hash: str = Query(...), db: Session = Depends(get_
             {
                 "id": f.id,
                 "filename": f.filename,
-                "owner_id": f.owner_id,  # Exposed
+                "owner_id": f.owner_id,
                 "is_public": f.is_public
             }
             for f in files

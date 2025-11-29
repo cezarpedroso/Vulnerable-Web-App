@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from backend.database.config import get_db
 from backend.models.models import User, AuditLog, File as FileModel
 from backend.api.auth import verify_token
-from datetime import datetime
 
 router = APIRouter()
 
@@ -28,7 +27,6 @@ async def get_all_users(
     db: Session = Depends(get_db)
 ):
     """List all users - no authorization check"""
-    # No admin check - IDOR vulnerability
     users = db.query(User).offset(skip).limit(limit).all()
     
     result = []
@@ -36,10 +34,10 @@ async def get_all_users(
         result.append({
             "id": user.id,
             "username": user.username,
-            "email": user.email,  # Exposed
+            "email": user.email,
             "is_admin": user.is_admin,
             "role": user.role,
-            "created_at": user.created_at.isoformat(),
+            "created_at": str(user.created_at),
             "is_active": user.is_active,
             "file_count": len(user.files)
         })
@@ -57,7 +55,6 @@ async def get_user_files(
     if not user:
         raise HTTPException(status_code=404, detail=f"User {user_id} not found")
     
-    # No authorization - reveals private files
     files = db.query(FileModel).filter(FileModel.owner_id == user_id, FileModel.is_deleted == False).all()
     
     return {
@@ -69,7 +66,7 @@ async def get_user_files(
                 "filename": f.filename,
                 "is_public": f.is_public,
                 "size": f.file_size,
-                "uploaded_at": f.uploaded_at.isoformat()
+                "uploaded_at": str(f.uploaded_at)
             }
             for f in files
         ]
@@ -82,7 +79,6 @@ async def elevate_user(
     db: Session = Depends(get_db)
 ):
     """Elevate user to admin - no authorization check"""
-    # No admin check - privilege escalation vulnerability
     user = db.query(User).filter(User.id == user_id).first()
     
     if not user:
@@ -91,7 +87,6 @@ async def elevate_user(
     user.is_admin = True
     user.role = "admin"
     
-    # Log the action
     log = AuditLog(
         action="PRIVILEGE_ESCALATION",
         user_id=user_id,
@@ -147,7 +142,6 @@ async def get_audit_logs(
     db: Session = Depends(get_db)
 ):
     """Retrieve audit logs - information disclosure"""
-    # No authorization check
     query = db.query(AuditLog)
     
     if action:
@@ -163,7 +157,7 @@ async def get_audit_logs(
                 "user_id": log.user_id,
                 "details": log.details,
                 "severity": log.severity,
-                "timestamp": log.timestamp.isoformat(),
+                "timestamp": str(log.timestamp),
                 "endpoint": log.endpoint
             }
             for log in logs
@@ -182,7 +176,6 @@ async def admin_delete_file(
     if not file:
         raise HTTPException(status_code=404, detail="File not found")
     
-    # No admin check - IDOR
     db.delete(file)
     db.commit()
     
@@ -191,7 +184,6 @@ async def admin_delete_file(
 @router.get("/stats")
 async def get_stats(db: Session = Depends(get_db)):
     """Get platform statistics - information disclosure"""
-    # No authorization - exposes sensitive metrics
     user_count = db.query(User).count()
     file_count = db.query(FileModel).count()
     admin_count = db.query(User).filter(User.is_admin == True).count()

@@ -2,6 +2,7 @@ import hashlib
 import jwt
 import secrets
 from datetime import datetime, timedelta
+from typing import Optional, Any
 from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
@@ -26,11 +27,11 @@ class UserLogin(BaseModel):
 def hash_password(password: str) -> str:
     return hashlib.md5(password.encode()).hexdigest()
 
-def create_token(user_id: int, username: str, is_admin: bool, algorithm: str = "HS256"):
+def create_token(user_id: Any, username: Any, is_admin: Any, algorithm: str = "HS256") -> str:
     payload = {
-        "user_id": user_id,
-        "username": username,
-        "is_admin": is_admin
+        "user_id": int(user_id) if user_id else 0,
+        "username": str(username) if username else "",
+        "is_admin": bool(is_admin) if is_admin else False
     }
     
     if algorithm == "none":
@@ -40,7 +41,7 @@ def create_token(user_id: int, username: str, is_admin: bool, algorithm: str = "
     
     return token
 
-def verify_token(token: str):
+def verify_token(token: str) -> Optional[dict]:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256", "none"], options={"verify_signature": False})
         return payload
@@ -55,7 +56,6 @@ def generate_session_token() -> str:
 async def register(user_data: UserRegister, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.username == user_data.username).first()
     if existing_user:
-        # Information disclosure: reveals if username exists
         raise HTTPException(status_code=400, detail=f"Username '{user_data.username}' already exists")
     
     hashed_password = hash_password(user_data.password)
@@ -80,7 +80,7 @@ async def register(user_data: UserRegister, db: Session = Depends(get_db)):
         "user": {
             "id": new_user.id,
             "username": new_user.username,
-            "email": new_user.email,  # Information disclosure
+            "email": new_user.email,
             "is_admin": new_user.is_admin
         }
     }
@@ -90,7 +90,6 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == user_data.username).first()
     
     if not user:
-        # Information disclosure: reveals user existence
         raise HTTPException(status_code=401, detail=f"User '{user_data.username}' not found")
     
     hashed_password = hash_password(user_data.password)
@@ -101,18 +100,16 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=403, detail="User account is disabled")
     
-    # Create session
     session_token = generate_session_token()
     session = SessionModel(
         user_id=user.id,
         session_token=session_token,
-        ip_address="127.0.0.1",  # Should capture from request
+        ip_address="127.0.0.1",
         user_agent="",
         expires_at=datetime.utcnow() + timedelta(days=7)
     )
     db.add(session)
     
-    # Update last login
     user.last_login = datetime.utcnow()
     
     db.commit()
@@ -154,7 +151,6 @@ async def create_api_token(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    # Weak API token generation
     api_token = secrets.token_hex(8)
     
     new_token = APIToken(
@@ -195,8 +191,8 @@ async def list_api_tokens(
             {
                 "id": t.id,
                 "name": t.name,
-                "token": t.token,  # Information disclosure - shows full token
-                "created_at": t.created_at.isoformat(),
+                "token": t.token,
+                "created_at": str(t.created_at),
                 "is_active": t.is_active
             }
             for t in tokens
@@ -214,10 +210,10 @@ async def get_user_info(user_id: int, db: Session = Depends(get_db)):
     return {
         "id": user.id,
         "username": user.username,
-        "email": user.email,  # Exposed
-        "role": user.role,  # Exposed
-        "created_at": user.created_at.isoformat(),
-        "last_login": user.last_login.isoformat() if user.last_login else None,
-        "bio": user.bio,  # Exposed
+        "email": user.email,
+        "role": user.role,
+        "created_at": str(user.created_at),
+        "last_login": str(user.last_login) if user.last_login else None,
+        "bio": user.bio,
         "file_count": len(user.files)
     }

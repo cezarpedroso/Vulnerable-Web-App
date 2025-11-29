@@ -18,19 +18,21 @@ Preferred communication style: Simple, everyday language.
 - **Structure**: Modular API design with separate routers for authentication, files, comments, admin, and search functionality
 
 ### Database Layer
-- **Technology**: PostgreSQL with SQLAlchemy ORM
+- **Technology**: PostgreSQL with SQLAlchemy ORM (SQLite fallback for development)
 - **Rationale**: PostgreSQL provides robust relational database capabilities; SQLAlchemy offers ORM abstraction for database operations
-- **Models**: Four core entities - Users, Files, Comments, and AuditLogs with foreign key relationships
+- **Models**: Eight core entities - Users, Sessions, APITokens, Files, FileVersions, FileShares, Comments, and AuditLogs
 - **Connection**: Direct raw SQL execution capability is exposed in search functionality (intentionally vulnerable)
-- **Audit Trail**: AuditLog table tracks all security-relevant actions (logins, file access, admin actions, SQL injection attempts)
+- **Audit Trail**: AuditLog table tracks all security-relevant actions with IP address and endpoint tracking
 
 ### Authentication System
-- **Mechanism**: JWT (JSON Web Tokens) with MD5 password hashing
+- **Mechanism**: JWT (JSON Web Tokens) with MD5 password hashing + Session tokens
 - **Design Decisions**: 
   - Hardcoded secret keys for JWT signing (`super_secret_key_12345`)
   - Weak MD5 hashing algorithm for passwords (intentionally insecure)
   - Token verification disabled (`verify_signature=False`)
   - Support for "none" algorithm (critical vulnerability)
+  - Weak session token generation
+  - API token system with predictable tokens
   - No token expiration implemented
 - **Cons**: Entirely insecure by design for educational demonstration
 
@@ -45,15 +47,16 @@ Preferred communication style: Simple, everyday language.
 - **Storage**: Local filesystem in `uploads/` directory
 - **Security**: No file type validation, no size limits, no sanitization (intentionally vulnerable)
 - **Access Control**: Public/private flag on files, but enforcement is weak
+- **Features**: File versioning, sharing, and download tracking
 - **Rationale**: Demonstrates unrestricted file upload vulnerabilities
 
 ### API Design
 - **Pattern**: RESTful endpoints organized by feature domain
 - **Endpoints**:
-  - `/api/auth/*` - Registration, login
-  - `/api/files/*` - Upload, download, delete
+  - `/api/auth/*` - Registration, login, API tokens, user info
+  - `/api/files/*` - Upload, download, delete, share, version history
   - `/api/comments/*` - CRUD operations for file comments
-  - `/api/admin/*` - User management, privilege escalation
+  - `/api/admin/*` - User management, privilege escalation, audit logs
   - `/api/search/*` - File search with SQL injection vulnerability
 - **Authorization**: Header-based Bearer token (weakly implemented)
 
@@ -65,17 +68,29 @@ Preferred communication style: Simple, everyday language.
 - MD5 password hashing (cryptographically broken)
 - No authorization checks on admin endpoints
 - Insecure direct object references (IDOR)
+- Weak session token generation
+- API token enumeration
+- User information disclosure
 
 **Injection Flaws**:
 - SQL injection in search endpoint (raw string concatenation)
+- ORDER BY injection in advanced search
 - XSS vulnerabilities in comment rendering
-- Path traversal risks in file operations
+- Path traversal in file download endpoint
 
 **Data Exposure**:
 - Sensitive credentials in client-side JavaScript
-- User enumeration via error messages
+- User enumeration via error messages (reveals username existence)
+- Audit logs accessible without authentication
+- File metadata exposure (owner_id, content hash)
 - No HTTPS enforcement
 - Database credentials in environment variables
+
+**Business Logic Flaws**:
+- Privilege escalation without authorization
+- File sharing without proper validation
+- Weak file permissions system
+- Soft-delete bypass opportunities
 
 ## Code Organization
 
@@ -83,18 +98,36 @@ Preferred communication style: Simple, everyday language.
 - **`backend/api/`** - API routers (auth, files, comments, admin, search)
 - **`backend/utils/auth_utils.py`** - Centralized authentication helper (get_current_user)
 - **`backend/utils/logging.py`** - Security event logging functions and audit trail
-- **`backend/models/`** - SQLAlchemy ORM models (User, File, Comment, AuditLog)
-- **`backend/database/`** - Database connection and configuration
+- **`backend/models/models.py`** - SQLAlchemy ORM models (User, Session, APIToken, File, FileVersion, FileShare, Comment, AuditLog)
+- **`backend/database/config.py`** - Database connection and configuration with SQLite fallback
 
-### Recent Improvements (v1.1)
-1. **Code Cleanup**: Extracted duplicate `get_current_user()` to `backend/utils/auth_utils.py`
-2. **Logging System**: Added centralized logging with helper functions:
-   - `log_login_attempt()` - Track authentication attempts
-   - `log_file_access()` - Monitor file operations
-   - `log_privilege_escalation()` - Alert on privilege changes
-   - `log_sql_injection_attempt()` - Detect SQL injection attacks
-   - `log_admin_access()` - Track admin endpoint usage
-3. **Audit Trail**: New `AuditLog` table with action, user_id, details, severity, and timestamp
+### Recent Improvements (v1.2)
+1. **Enhanced Data Models**:
+   - User roles system (user, moderator, admin)
+   - Session management with tokens
+   - API token generation for per-application access
+   - File versioning and sharing capabilities
+   - Improved audit logging with IP and endpoint tracking
+
+2. **New Realistic Vulnerabilities**:
+   - Session token management (weak generation)
+   - API token enumeration and exposure
+   - User enumeration via registration/login endpoints
+   - Information disclosure in error messages
+   - ORDER BY injection in advanced search
+   - Hash-based file enumeration
+
+3. **Enhanced IDOR Vulnerabilities**:
+   - User file listing endpoint
+   - Admin file deletion without proper checks
+   - File sharing without validation
+   - File version history without authorization
+
+4. **Business Logic Weaknesses**:
+   - Privilege escalation endpoints (no authorization)
+   - File download tracking/analytics
+   - Admin user enumeration endpoints
+   - Weak file permissions system
 
 ## External Dependencies
 
@@ -111,9 +144,9 @@ Preferred communication style: Simple, everyday language.
 - **Bootstrap JavaScript Bundle**: UI components (CDN)
 
 ### Database
-- **PostgreSQL**: Primary data store
+- **Primary**: PostgreSQL (Neon-backed on Replit)
+- **Fallback**: SQLite for local development
 - **Connection**: Via SQLAlchemy engine using `DATABASE_URL` environment variable
-- **Default**: `postgresql://user:password@localhost/vulnapp`
 
 ### File System
 - **Upload Directory**: `uploads/` - Local filesystem storage for uploaded files
@@ -121,7 +154,7 @@ Preferred communication style: Simple, everyday language.
 - **Templates**: `templates/` - Jinja2 HTML templates
 
 ### Environment Variables
-- `DATABASE_URL`: PostgreSQL connection string (defaults to local development database)
+- `DATABASE_URL`: PostgreSQL connection string (falls back to SQLite if not set)
 
 ### Hardcoded Secrets (Intentional Vulnerabilities)
 - JWT Secret Key: `super_secret_key_12345`
