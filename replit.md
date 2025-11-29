@@ -2,9 +2,9 @@
 
 ## Overview
 
-This is an **intentionally vulnerable** web application designed for penetration testing practice and cybersecurity education. The platform implements a file sharing system with user authentication, file uploads/downloads, comments, and admin functionality. **This application contains deliberate OWASP Top 10 vulnerabilities and should NEVER be deployed in production.**
+This is an **intentionally vulnerable** web application designed for penetration testing practice and cybersecurity education. The platform implements a file sharing system with user authentication, file uploads/downloads, comments, and admin functionality. **This application contains 13 deliberate OWASP Top 10 vulnerabilities and should NEVER be deployed in production.**
 
-The application serves as a hands-on learning environment for web application security testing, allowing students to identify and exploit common vulnerabilities, then practice secure coding by fixing them.
+The application serves as a focused hands-on learning environment for web application security testing, perfect for eJPT exam preparation. Students learn to identify and exploit realistic vulnerabilities, then practice secure coding by fixing them.
 
 ## User Preferences
 
@@ -60,42 +60,28 @@ Preferred communication style: Simple, everyday language.
   - `/api/search/*` - File search with SQL injection vulnerability
 - **Authorization**: Header-based Bearer token (weakly implemented)
 
-### Security Vulnerabilities (Intentional)
+### Security Vulnerabilities (Intentional - 13 Core)
 
 **Authentication & Authorization**:
-- Broken JWT implementation (accepts "none" algorithm)
-- Hardcoded secrets exposed in client-side code
-- MD5 password hashing (cryptographically broken)
-- No authorization checks on admin endpoints
-- Insecure direct object references (IDOR)
-- Weak session token generation
-- API token enumeration
-- User information disclosure
+1. Broken JWT implementation (accepts "none" algorithm)
+2. Hardcoded secrets exposed in client-side code
+3. MD5 password hashing (cryptographically broken)
+4. Hardcoded JWT secret key (`super_secret_key_12345`)
+5. No authorization checks on admin endpoints
+6. Insecure direct object references (IDOR) - file access
+7. User enumeration via forgot-password endpoint
 
 **Server-Side Vulnerabilities**:
-- CORS misconfiguration (allows all origins with credentials)
-- SSRF via fetch-from-url endpoint (no URL validation)
-- Rate limiting bypass on forgot-password endpoint
+8. CORS misconfiguration (allows all origins with credentials)
+9. SSRF via fetch-from-url endpoint (no URL validation)
 
 **Injection Flaws**:
-- SQL injection in search endpoint (raw string concatenation)
-- ORDER BY injection in advanced search
-- XSS vulnerabilities in comment rendering
-- Path traversal in file download endpoint
-
-**Data Exposure**:
-- Sensitive credentials in client-side JavaScript
-- User enumeration via error messages (reveals username existence)
-- Audit logs accessible without authentication
-- File metadata exposure (owner_id, content hash)
-- No HTTPS enforcement
-- Database credentials in environment variables
+10. SQL injection in search endpoint (raw string concatenation)
+11. XSS vulnerabilities in comment rendering
+12. Path traversal in file download endpoint
 
 **Business Logic Flaws**:
-- Privilege escalation without authorization
-- File sharing without proper validation
-- Weak file permissions system
-- Soft-delete bypass opportunities
+13. Privilege escalation without authorization
 
 ## Code Organization
 

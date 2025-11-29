@@ -34,12 +34,12 @@
 
 ### Purpose
 
-This platform simulates a real-world file-sharing application with intentionally embedded security vulnerabilities. It is designed for:
+This platform simulates a real-world file-sharing application with **13 intentionally embedded security vulnerabilities** carefully selected for maximum learning impact. It is designed for:
 
-- **Cybersecurity students** learning penetration testing
+- **Cybersecurity students** learning penetration testing (especially eJPT prep)
 - **Developers** understanding secure coding practices
-- **Security researchers** practicing exploitation techniques
-- **CTF enthusiasts** looking for practice targets
+- **Security researchers** practicing realistic exploitation techniques
+- **CTF enthusiasts** looking for focused practice targets
 
 ### Technology Stack
 
@@ -148,11 +148,8 @@ vulnerable-file-sharing/
 │   │   ├── auth.py                  # Authentication endpoints
 │   │   │   ├── POST /api/auth/register
 │   │   │   ├── POST /api/auth/login
-│   │   │   ├── POST /api/auth/api-token/create
-│   │   │   ├── GET /api/auth/api-token/list
 │   │   │   ├── GET /api/auth/user-info/{id}
-│   │   │   ├── POST /api/auth/forgot-password   # Rate limit bypass (VULNERABLE)
-│   │   │   ├── POST /api/auth/reset-password    # No token validation (VULNERABLE)
+│   │   │   ├── POST /api/auth/forgot-password   # User enumeration (VULNERABLE)
 │   │   │   ├── hash_password()      # Uses MD5 (VULNERABLE)
 │   │   │   ├── create_token()       # Supports "none" algorithm (VULNERABLE)
 │   │   │   └── verify_token()       # No signature verification (VULNERABLE)
@@ -172,20 +169,13 @@ vulnerable-file-sharing/
 │   │   │   ├── GET /api/comments/{file_id}
 │   │   │   └── POST /api/comments/{file_id}     # XSS possible (VULNERABLE)
 │   │   │
-│   │   ├── admin.py                 # Admin panel endpoints (HIDDEN)
+│   │   ├── admin.py                 # Admin panel endpoints
 │   │   │   ├── GET /api/admin/users             # No auth check (VULNERABLE)
 │   │   │   ├── GET /api/admin/users/{id}/files  # IDOR (VULNERABLE)
-│   │   │   ├── POST /api/admin/elevate/{id}     # No auth check (VULNERABLE)
-│   │   │   ├── POST /api/admin/demote/{id}
-│   │   │   ├── POST /api/admin/disable/{id}
-│   │   │   ├── GET /api/admin/audit-logs        # Info disclosure (VULNERABLE)
-│   │   │   ├── DELETE /api/admin/file/{id}
-│   │   │   └── GET /api/admin/stats
+│   │   │   └── POST /api/admin/elevate/{id}     # Privilege escalation (VULNERABLE)
 │   │   │
 │   │   └── search.py                # Search functionality
-│   │       ├── GET /api/search/?query=          # SQL injection (VULNERABLE)
-│   │       ├── GET /api/search/advanced         # ORDER BY injection (VULNERABLE)
-│   │       └── GET /api/search/by-hash          # Hash enumeration (VULNERABLE)
+│   │       └── GET /api/search/?query=          # SQL injection (VULNERABLE)
 │   │
 │   ├── database/
 │   │   └── config.py                # Database configuration (SQLite fallback)
