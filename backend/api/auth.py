@@ -1,11 +1,13 @@
 import hashlib
 import jwt
+import secrets
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from backend.database.config import get_db
-from backend.models.models import User
+from backend.models.models import User, Session as SessionModel, APIToken
+from backend.utils.logging import log_login_attempt
 
 router = APIRouter()
 
@@ -45,11 +47,16 @@ def verify_token(token: str):
     except:
         return None
 
+def generate_session_token() -> str:
+    """Weak session token generation - predictable"""
+    return secrets.token_hex(16)
+
 @router.post("/register")
 async def register(user_data: UserRegister, db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.username == user_data.username).first()
     if existing_user:
-        raise HTTPException(status_code=400, detail="Username already exists")
+        # Information disclosure: reveals if username exists
+        raise HTTPException(status_code=400, detail=f"Username '{user_data.username}' already exists")
     
     hashed_password = hash_password(user_data.password)
     
@@ -57,7 +64,8 @@ async def register(user_data: UserRegister, db: Session = Depends(get_db)):
         username=user_data.username,
         password=hashed_password,
         email=user_data.email,
-        is_admin=False
+        is_admin=False,
+        role="user"
     )
     
     db.add(new_user)
@@ -72,6 +80,7 @@ async def register(user_data: UserRegister, db: Session = Depends(get_db)):
         "user": {
             "id": new_user.id,
             "username": new_user.username,
+            "email": new_user.email,  # Information disclosure
             "is_admin": new_user.is_admin
         }
     }
@@ -81,21 +90,134 @@ async def login(user_data: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == user_data.username).first()
     
     if not user:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+        # Information disclosure: reveals user existence
+        raise HTTPException(status_code=401, detail=f"User '{user_data.username}' not found")
     
     hashed_password = hash_password(user_data.password)
     
     if user.password != hashed_password:
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="User account is disabled")
+    
+    # Create session
+    session_token = generate_session_token()
+    session = SessionModel(
+        user_id=user.id,
+        session_token=session_token,
+        ip_address="127.0.0.1",  # Should capture from request
+        user_agent="",
+        expires_at=datetime.utcnow() + timedelta(days=7)
+    )
+    db.add(session)
+    
+    # Update last login
+    user.last_login = datetime.utcnow()
+    
+    db.commit()
+    
+    log_login_attempt(db, user.id, "LOGIN_SUCCESS", user.username)
+    
     token = create_token(user.id, user.username, user.is_admin)
     
     return {
         "message": "Login successful",
         "token": token,
+        "session_token": session_token,
         "user": {
             "id": user.id,
             "username": user.username,
-            "is_admin": user.is_admin
+            "email": user.email,
+            "is_admin": user.is_admin,
+            "role": user.role
         }
+    }
+
+@router.post("/api-token/create")
+async def create_api_token(
+    token_name: str,
+    authorization: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    """Create weak API tokens for user"""
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    token_str = authorization.replace("Bearer ", "")
+    payload = verify_token(token_str)
+    
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    user = db.query(User).filter(User.id == payload["user_id"]).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Weak API token generation
+    api_token = secrets.token_hex(8)
+    
+    new_token = APIToken(
+        user_id=user.id,
+        token=api_token,
+        name=token_name,
+        permissions="read,write"
+    )
+    
+    db.add(new_token)
+    db.commit()
+    
+    return {
+        "message": "API token created",
+        "token": api_token,
+        "token_id": new_token.id
+    }
+
+@router.get("/api-token/list")
+async def list_api_tokens(
+    authorization: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    """List user's API tokens - potentially allowing token enumeration"""
+    if not authorization:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    token_str = authorization.replace("Bearer ", "")
+    payload = verify_token(token_str)
+    
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    tokens = db.query(APIToken).filter(APIToken.user_id == payload["user_id"]).all()
+    
+    return {
+        "tokens": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "token": t.token,  # Information disclosure - shows full token
+                "created_at": t.created_at.isoformat(),
+                "is_active": t.is_active
+            }
+            for t in tokens
+        ]
+    }
+
+@router.get("/user-info/{user_id}")
+async def get_user_info(user_id: int, db: Session = Depends(get_db)):
+    """User enumeration and information disclosure endpoint"""
+    user = db.query(User).filter(User.id == user_id).first()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail=f"User ID {user_id} not found")
+    
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,  # Exposed
+        "role": user.role,  # Exposed
+        "created_at": user.created_at.isoformat(),
+        "last_login": user.last_login.isoformat() if user.last_login else None,
+        "bio": user.bio,  # Exposed
+        "file_count": len(user.files)
     }

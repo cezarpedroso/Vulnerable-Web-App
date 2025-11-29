@@ -10,7 +10,7 @@ logging.basicConfig(
 
 logger = logging.getLogger("vulnapp")
 
-def log_action(db: Session, action: str, user_id: int = None, details: str = None, severity: str = "INFO"):
+def log_action(db: Session, action: str, user_id: int = None, details: str = None, severity: str = "INFO", ip_address: str = None, endpoint: str = None):
     """Log security-relevant actions to audit_logs table"""
     try:
         audit_log = AuditLog(
@@ -18,7 +18,9 @@ def log_action(db: Session, action: str, user_id: int = None, details: str = Non
             user_id=user_id,
             details=details,
             severity=severity,
-            timestamp=datetime.utcnow()
+            timestamp=datetime.utcnow(),
+            ip_address=ip_address,
+            endpoint=endpoint
         )
         db.add(audit_log)
         db.commit()
@@ -27,27 +29,22 @@ def log_action(db: Session, action: str, user_id: int = None, details: str = Non
         logger.error(f"Failed to log action: {e}")
         db.rollback()
 
-def log_login_attempt(db: Session, username: str, success: bool, details: str = ""):
+def log_login_attempt(db: Session, user_id: int, action: str, username: str = None, ip_address: str = None):
     """Log authentication attempts"""
-    severity = "INFO" if success else "WARNING"
-    action = "LOGIN_SUCCESS" if success else "LOGIN_FAILED"
-    log_action(db, action, details=f"Username: {username} {details}", severity=severity)
+    log_action(db, action, user_id=user_id, details=f"Username: {username}", severity="INFO" if action == "LOGIN_SUCCESS" else "WARNING", ip_address=ip_address, endpoint="/api/auth/login")
 
-def log_file_access(db: Session, user_id: int, file_id: int, action: str):
+def log_file_access(db: Session, user_id: int, file_id: int, action: str, ip_address: str = None):
     """Log file operations"""
-    log_action(db, f"FILE_{action}", user_id=user_id, details=f"File ID: {file_id}")
+    log_action(db, f"FILE_{action}", user_id=user_id, details=f"File ID: {file_id}", ip_address=ip_address, endpoint="/api/files")
 
-def log_privilege_escalation(db: Session, admin_id: int, target_user_id: int):
+def log_privilege_escalation(db: Session, user_id: int, new_role: str, ip_address: str = None):
     """Log privilege escalation attempts"""
-    log_action(db, "PRIVILEGE_ESCALATION", user_id=admin_id, 
-              details=f"Elevated user ID: {target_user_id}", severity="WARNING")
+    log_action(db, "PRIVILEGE_ESCALATION", user_id=user_id, details=f"User escalated to {new_role}", severity="CRITICAL", ip_address=ip_address, endpoint="/api/admin")
 
-def log_sql_injection_attempt(db: Session, query: str, details: str = ""):
+def log_sql_injection_attempt(db: Session, user_id: int, query: str, endpoint: str):
     """Log potential SQL injection attempts"""
-    log_action(db, "SQL_INJECTION_ATTEMPT", 
-              details=f"Query: {query[:100]}... {details}", severity="CRITICAL")
+    log_action(db, "SQL_INJECTION_ATTEMPT", user_id=user_id, details=f"Query: {query[:100]}", severity="CRITICAL", endpoint=endpoint)
 
-def log_admin_access(db: Session, user_id: int, endpoint: str):
+def log_admin_access(db: Session, user_id: int, action: str, details: str = None, ip_address: str = None):
     """Log admin endpoint access"""
-    log_action(db, "ADMIN_ACCESS", user_id=user_id, 
-              details=f"Endpoint: {endpoint}", severity="WARNING")
+    log_action(db, action, user_id=user_id, details=details or f"Admin action: {action}", severity="WARNING", ip_address=ip_address, endpoint="/api/admin")
