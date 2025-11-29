@@ -8,6 +8,7 @@ function updateNavbar() {
     const loginNav = document.getElementById('loginNav');
     const registerNav = document.getElementById('registerNav');
     const logoutNav = document.getElementById('logoutNav');
+    const adminNav = document.getElementById('adminNav');
     
     if (token && user.username) {
         if (loginNav) loginNav.classList.add('d-none');
@@ -16,10 +17,14 @@ function updateNavbar() {
             logoutNav.classList.remove('d-none');
             logoutNav.querySelector('a').textContent = `Logout (${user.username})`;
         }
+        if (adminNav && user.is_admin) {
+            adminNav.classList.remove('d-none');
+        }
     } else {
         if (loginNav) loginNav.classList.remove('d-none');
         if (registerNav) registerNav.classList.remove('d-none');
         if (logoutNav) logoutNav.classList.add('d-none');
+        if (adminNav) adminNav.classList.add('d-none');
     }
 }
 
