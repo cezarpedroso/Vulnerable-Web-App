@@ -100,27 +100,27 @@ Preferred communication style: Simple, everyday language.
    - File versioning and sharing capabilities
    - Comprehensive audit logging with IP and endpoint tracking
 
-2. **Realistic Vulnerabilities**:
-   - Session token management (weak generation)
-   - API token enumeration and exposure
-   - User enumeration via registration/login endpoints
-   - Information disclosure in error messages
-   - ORDER BY injection in advanced search
-   - Hash-based file enumeration
-   - Hidden admin panel (requires discovery)
+2. **Authentication Weaknesses**:
+   - MD5 password hashing (instantly reversible)
+   - JWT "none" algorithm accepted (no signature required)
+   - Hardcoded JWT secret (any user can forge tokens)
+   - Hardcoded API keys in client-side code
+   - User enumeration via forgot-password endpoint
 
 3. **IDOR Vulnerabilities**:
-   - User file listing endpoint
-   - Admin file deletion without proper checks
-   - File sharing without validation
-   - File version history without authorization
+   - Direct object reference in file access
+   - User file listing without authorization checks
+   - Admin-only endpoints accessible to regular users
 
-4. **Business Logic Weaknesses**:
-   - Privilege escalation endpoints (no authorization)
-   - File download tracking/analytics
-   - Admin user enumeration endpoints
-   - Weak file permissions system
-   - Client-side authorization bypass
+4. **Injection Vulnerabilities**:
+   - SQL injection in search endpoint
+   - XSS in comment system
+   - Path traversal in file download
+
+5. **Server-Side Issues**:
+   - CORS allows any origin with credentials
+   - SSRF via unvalidated URL fetch endpoint
+   - Privilege escalation without authorization
 
 ## External Dependencies
 

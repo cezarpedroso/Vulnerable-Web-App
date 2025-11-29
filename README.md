@@ -474,10 +474,6 @@ The admin panel is not visible in the navigation by default. Pentesters must dis
 
 **Vulnerability:** No admin check - any authenticated user can elevate themselves to admin.
 
-#### GET /api/admin/audit-logs
-
-**Vulnerability:** Exposes security logs including SQL injection attempts, login history.
-
 ---
 
 ### Search Endpoints
@@ -491,48 +487,27 @@ The admin panel is not visible in the navigation by default. Pentesters must dis
 curl "http://localhost:5000/api/search/?query=' UNION SELECT id, username, password, email FROM users--"
 ```
 
-#### GET /api/search/advanced
-
-**Vulnerability:** ORDER BY injection via the `order` parameter.
-
-#### GET /api/search/by-hash
-
-**Vulnerability:** File enumeration by content hash - can discover duplicate files.
-
 ---
 
-## Vulnerability Catalog
+## Vulnerability Catalog (13 Core)
 
 ### Summary Table
 
 | ID | Vulnerability | OWASP Category | Severity | Location |
 |----|---------------|----------------|----------|----------|
-| V01 | SQL Injection | A03:2021 Injection | CRITICAL | /api/search |
-| V02 | ORDER BY Injection | A03:2021 Injection | HIGH | /api/search/advanced |
-| V03 | Weak Password Hashing (MD5) | A02:2021 Crypto | HIGH | auth.py |
-| V04 | JWT None Algorithm | A07:2021 Auth | CRITICAL | auth.py |
-| V05 | JWT No Signature Verification | A07:2021 Auth | CRITICAL | auth.py |
-| V06 | Hardcoded Secrets | A02:2021 Crypto | HIGH | auth.py, app.js |
-| V07 | Weak Session Tokens | A07:2021 Auth | MEDIUM | auth.py |
-| V08 | Weak API Tokens | A07:2021 Auth | MEDIUM | auth.py |
-| V09 | No Token Expiration | A07:2021 Auth | MEDIUM | auth.py |
-| V10 | IDOR File Access | A01:2021 Access | HIGH | files.py |
-| V11 | IDOR File Delete | A01:2021 Access | HIGH | files.py |
+| V01 | Exposed Hardcoded Secrets | A02:2021 Crypto | CRITICAL | auth.py, app.js |
+| V02 | MD5 Password Hashing | A02:2021 Crypto | CRITICAL | auth.py |
+| V03 | JWT "None" Algorithm | A07:2021 Auth | CRITICAL | auth.py |
+| V04 | Hardcoded JWT Secret | A02:2021 Crypto | CRITICAL | auth.py |
+| V05 | No Admin Authorization | A01:2021 Access | CRITICAL | admin.py |
+| V06 | IDOR File Access | A01:2021 Access | HIGH | files.py |
+| V07 | User Enumeration | A07:2021 Auth | MEDIUM | auth.py |
+| V08 | CORS Misconfiguration | A05:2021 Misconfig | HIGH | main.py |
+| V09 | SSRF | A10:2021 SSRF | CRITICAL | files.py |
+| V10 | SQL Injection | A03:2021 Injection | CRITICAL | search.py |
+| V11 | Stored XSS | A03:2021 Injection | HIGH | comments.py |
 | V12 | Path Traversal | A01:2021 Access | CRITICAL | files.py |
-| V13 | Unrestricted File Upload | A04:2021 Design | HIGH | files.py |
-| V14 | Stored XSS | A03:2021 Injection | HIGH | comments.py |
-| V15 | Broken Admin Access | A01:2021 Access | CRITICAL | admin.py (hidden) |
-| V16 | Privilege Escalation | A01:2021 Access | CRITICAL | admin.py |
-| V17 | User Enumeration | A07:2021 Auth | MEDIUM | auth.py |
-| V18 | Information Disclosure | A01:2021 Access | MEDIUM | Multiple |
-| V19 | Audit Log Exposure | A01:2021 Access | HIGH | admin.py |
-| V20 | Missing CSRF Protection | A01:2021 Access | MEDIUM | All endpoints |
-| V21 | Rate Limiting Bypass | A04:2021 Design | HIGH | auth.py |
-| V22 | Sensitive Data in Frontend | A02:2021 Crypto | HIGH | app.js |
-| V23 | Client-side Auth Bypass | A07:2021 Auth | MEDIUM | app.js |
-| V24 | Hash-based File Enumeration | A01:2021 Access | LOW | search.py |
-| V25 | CORS Misconfiguration | A05:2021 Misconfig | HIGH | main.py |
-| V26 | SSRF (Server-Side Request Forgery) | A10:2021 SSRF | CRITICAL | files.py |
+| V13 | Privilege Escalation | A01:2021 Access | CRITICAL | admin.py |
 
 ---
 
