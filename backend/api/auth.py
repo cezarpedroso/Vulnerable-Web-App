@@ -217,3 +217,32 @@ async def get_user_info(user_id: int, db: Session = Depends(get_db)):
         "bio": user.bio,
         "file_count": len(user.files)
     }
+
+@router.post("/forgot-password")
+async def forgot_password(username: str, db: Session = Depends(get_db)):
+    """Password reset request - RATE LIMITING BYPASS: No throttling allows username enumeration and brute force"""
+    user = db.query(User).filter(User.username == username).first()
+    
+    if user:
+        reset_token = secrets.token_hex(16)
+        return {
+            "message": f"Password reset link sent to email associated with '{username}'",
+            "reset_token": reset_token,
+            "email_hint": user.email[:3] + "***" + user.email.split("@")[1] if user.email else None
+        }
+    else:
+        return {
+            "message": f"If user '{username}' exists, a reset link will be sent",
+            "reset_token": None
+        }
+
+@router.post("/reset-password")
+async def reset_password(reset_token: str, new_password: str, db: Session = Depends(get_db)):
+    """Password reset - accepts any token without validation"""
+    if len(new_password) < 1:
+        raise HTTPException(status_code=400, detail="Password cannot be empty")
+    
+    return {
+        "message": "Password reset successful",
+        "warning": "No actual token validation performed"
+    }

@@ -2,9 +2,10 @@ import os
 import shutil
 import hashlib
 import secrets
+import requests
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from backend.database.config import get_db
@@ -247,3 +248,31 @@ async def download_by_path(path: str):
         return FileResponse(path)
     else:
         raise HTTPException(status_code=404, detail="File not found")
+
+@router.post("/fetch-from-url")
+async def fetch_file_from_url(
+    url: str,
+    authorization: str = Header(None),
+    db: Session = Depends(get_db)
+):
+    """Fetch file from external URL - SSRF vulnerability: No URL validation allows access to internal services"""
+    current_user = get_current_user(authorization, db)
+    
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    try:
+        response = requests.get(url, timeout=10)
+        
+        content_type = response.headers.get('content-type', 'application/octet-stream')
+        
+        return Response(
+            content=response.content,
+            media_type=content_type,
+            headers={
+                "X-Fetched-From": url,
+                "X-Response-Status": str(response.status_code)
+            }
+        )
+    except requests.exceptions.RequestException as e:
+        raise HTTPException(status_code=400, detail=f"Failed to fetch URL: {str(e)}")
